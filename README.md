@@ -22,12 +22,12 @@ Runtime dependencies:
 - A Wayland compositor with layer shell support like Sway or Hyprland
 - GTK 4
 - GTK 4 Layer Shell
-- systemd (**optional:** for the built-in reboot, power off and suspend commands)
-- hyprlock (**optional:** for the built-in lock command)
-- Symbols Nerd Font (**optional:** for the built-in icons and style settings)
-- RobotoMono Nerd Font (**optional:** default font used in the style settings)
+- systemd (**optional:** for the example reboot, power off and suspend commands)
+- hyprlock (**optional:** for the example lock command)
+- Symbols Nerd Font (**optional:** for the example icons and style settings)
+- RobotoMono Nerd Font (**optional:** default font used in the example style settings)
 
-The built-in icons, labels and commands can be overridden in the [configuration file](examples/config#L3) and the font settings can be changed in the [style file](examples/style.css#L6).
+The icons, labels and commands can be changed in the [configuration file](examples/config#L3) and the font settings can be changed in the [style file](examples/style.css#L6).
 
 ## Installation
 
@@ -47,7 +47,7 @@ cp ./examples/style.css ~/.config/pickle/
 # Run the executable
 ./pickle
 ```
-The program comes with its own built-in configuration and overrides it with any user configuration found in ```~/.config/pickle/config```. Without ```~/.config/pickle/style.css``` the program will use the global GTK theme. Custom paths for the configuration and style paths can be set through the command line using:
+Without ```~/.config/pickle/config``` the program only displays a missing configuration message. Without ```~/.config/pickle/style.css``` the program will use the global GTK theme. Custom paths for the configuration and style files can be set through the command line using:
 
 ```bash
 ./pickle -c /path/to/config/file/
@@ -56,26 +56,26 @@ The program comes with its own built-in configuration and overrides it with any 
 
 ## Configuration Options
 - **icons=*str* (icon1,icon2,icon3,...)**  
-Comma separated list of option icons. Default is ",󰐥,󰌾,󰤄".
+Comma separated list of option icons. Example: ",󰐥,󰌾,󰤄".
 - **labels=*str* (label1,label2,label3,...)**  
-Comma separated list of option labels. Default is "Reboot,Power off,Lock,Suspend".
+Comma separated list of option labels. Example: "Reboot,Power off,Lock,Suspend".
 - **commands=*str* (command1,command2,command3,...)**  
-Comma separated list of option commands. Default is "systemctl reboot,systemctl poweroff,hyprlock,systemctl suspend"
+Comma separated list of option commands. Example: "systemctl reboot,systemctl poweroff,hyprlock,systemctl suspend"
 
 The icons, labels and commands should contain the same number of elements and use the same order, with the elements at the same position belonging to the same option. Labels and commands can work together without icons, and labels and icons can work together without commands, but the program needs **at least** one label in order to create the window. In order to skip an element from any of the three lists, its place has to be replaced with " ".
 
 - **width=*int***  
-Sets the window's width in pixels. Default is 200
+Sets the window's width in pixels. Default is 100
 - **height=*int***  
 Sets the window's height in pixels. Default is 1
 - **label_align=*str* (left|center|right)**  
 Sets the horizontal alignment for the text label. Default is center.
 - **label_spacing=*int***  
-Sets the spacing between the icon and text labels in pixels. Default is 10.
+Sets the spacing between the icon and text labels in pixels. Default is 0.
 - **listbox_spacing=*int***  
 Sets the spacing between the listboxes (or columns) of the window in pixels. Default is 0.
 - **max_rows=*int***  
-Sets the maximum amount of rows per listbox (or columns). Default is 4.
+Sets the maximum amount of rows per listbox (or columns). Default is 1.
 - **title=*str***  
 Sets the window title. Default is "pickle".
 - **set_as_layer=*bool***  
@@ -106,7 +106,7 @@ If using nerd fonts, it's recommended to configure the icons like this:
 ```
 which makes it so the Symbols font overrides the icons in the main font, preventing possible size mismatches.
 
-## Want it to do something else?
+## Want it to do something?
 
 Open ```~/.config/pickle/config``` and add a new item to the [labels list](examples/config#L2), along with its respective icon and command (if needed):
 
