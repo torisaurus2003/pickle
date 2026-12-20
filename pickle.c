@@ -26,15 +26,19 @@ typedef struct {
 	int y_pos;		//Vertical window position
 } Config;
 
+//App structure prototype
+typedef struct App App;
+
 //Option
 typedef struct Option {
 	char *icon;	//Option icon
 	char *label;	//Option label
 	char *command;	//Option command
+	App *app;	//App
 } Option;
 
 //App
-typedef struct {
+typedef struct App {
 	GtkApplication *application;	//App object
 	GtkWindow *window;		//App window
 	GtkBox *box;			//Window box
@@ -82,8 +86,12 @@ static size_t get_label_count(const char *config_file, App *app) {
     				label = strtok(NULL, ",");
 			}
 			
+			//Close the file
 			fclose(f);
+
+			//Store the label count
 			app->label_count = label_count;
+
 			return 0;
 			break;
 
@@ -91,6 +99,7 @@ static size_t get_label_count(const char *config_file, App *app) {
 
 	}
 	
+	//Close the file
 	fclose(f);
 	return 1;
 
@@ -311,6 +320,85 @@ static int load_config(const char *config_file, App *app) {
 
 }
 
+//Click handler
+static void on_click(GtkGestureClick *gesture, int n_press, double x, double y, gpointer user_data) {
+
+	//Unused variables
+	(void)gesture;
+	(void)n_press;
+
+	//Curently clicked listbox
+	GtkListBox *listbox = GTK_LIST_BOX(user_data);
+	
+	//Deepest widget at click coordinates
+	GtkWidget *widget = gtk_widget_pick(GTK_WIDGET(listbox), x, y, GTK_PICK_DEFAULT);
+
+	//Go through the widget tree and find the clicked row
+	while (widget && !GTK_IS_LIST_BOX_ROW(widget)) {
+		widget = gtk_widget_get_parent(widget);
+	}
+
+	//Currently selected row in the clicked listbox
+	GtkListBoxRow *row = gtk_list_box_get_selected_row(listbox);
+
+	//Check if there's actually a selected row in the listbox
+	if (!row) {
+
+		//If there's no selected row in the clicked listbox
+		//grab the clicked row's option
+		Option *option = g_object_get_data(G_OBJECT(widget), "option");
+
+		//Grab app from the option
+		App* app = option->app;
+
+
+		//Iterate over all the listboxes
+		for (size_t i = 0; i < app->listbox_count; i++) {
+
+			//Check if the currently iterated
+			//listbox is the clicked listbox
+    			if (app->listboxes[i] != listbox) {
+				
+				//Unselect all the widgets
+				//in the non-clicked listbox
+			  	gtk_list_box_unselect_all(app->listboxes[i]);
+		
+			}
+
+		}
+
+
+	}
+
+	//Check if the selected row and the clicked row are the same
+	if (widget == GTK_WIDGET(row)) {
+		
+		//Grab the option from the row
+		Option *option = g_object_get_data(G_OBJECT(row), "option");
+
+		//Check if the option has a command
+		if (option->command != NULL) {
+
+			//If enter is pressed, close the window
+			//and execute the associated command
+			gtk_window_destroy(option->app->window);
+			system(option->command);
+
+		}
+		else {
+
+			//If the option doesn't have a command, destroy the
+			//window and print an error message
+			gtk_window_destroy(option->app->window);
+			printf("No command associated with \"%s\"\n", option->label);
+
+		}
+
+
+	}
+
+}
+
 //Key handler
 static void on_key_pressed(GtkEventControllerKey *controller, guint keyval, guint keycode, GdkModifierType state, gpointer user_data) {
 
@@ -486,7 +574,7 @@ static void on_key_pressed(GtkEventControllerKey *controller, guint keyval, guin
 		Option *option = g_object_get_data(G_OBJECT(row), "option");
 
 		//Check if the option exists and has a command
-		if (option != NULL && option->command != NULL) {
+		if (option->command != NULL) {
 
 			//If enter is pressed, close the window
 			//and execute the associated command
@@ -588,20 +676,10 @@ static void create_window(App *app) {
 		printf("config file not found at %s\n", config);
 		
 		//Create a dummy label_count and options
-		app->label_count = 4;
+		app->label_count = 1;
 		app->options = calloc(app->label_count, sizeof(Option));
-		app->options[0].icon = strdup("");
-		app->options[0].label = strdup("Reboot");
-		app->options[0].command = strdup("systemctl reboot");
-		app->options[1].icon = strdup("󰐥");
-		app->options[1].label = strdup("Power off");
-		app->options[1].command = strdup("systemctl poweroff");
-		app->options[2].icon = strdup("󰌾");
-		app->options[2].label = strdup("Lock");
-		app->options[2].command = strdup("hyprlock");
-		app->options[3].icon = strdup("󰤄");
-		app->options[3].label = strdup("Suspend");
-		app->options[3].command = strdup("systemctl suspend");
+		app->options[0].icon = strdup("");
+		app->options[0].label = strdup("No config file found\0");
 
 	}
 
@@ -758,6 +836,9 @@ static void create_row(App *app, Option *option, GtkListBox *listbox) {
 
 	}
 
+	//Assign app to option
+	option->app = app;
+
 	//Create a row
 	GtkWidget *row = gtk_list_box_row_new();
 	gtk_widget_add_css_class(row, "row");
@@ -826,8 +907,16 @@ static void activate(GtkApplication *application, gpointer user_data) {
 	//Initial listbox
 	app->listboxes[i] = GTK_LIST_BOX(gtk_list_box_new());
 	gtk_widget_add_css_class(GTK_WIDGET(app->listboxes[i]), "listbox");
+
+	//Click controller for listbox
+	GtkGesture *click = gtk_gesture_click_new();
+	gtk_gesture_single_set_button(GTK_GESTURE_SINGLE(click), GDK_BUTTON_PRIMARY);
+
+	//Connecting the click controller to the listbox
+	g_signal_connect(click, "released", G_CALLBACK(on_click), app->listboxes[i]);
+	gtk_widget_add_controller(GTK_WIDGET(app->listboxes[i]), GTK_EVENT_CONTROLLER(click));
 	
-	//Append the listbox to window's box
+	//Append the listbox to the window's box
 	gtk_box_append(app->box, GTK_WIDGET(app->listboxes[i]));
 
 	//Iterate over the options
@@ -849,6 +938,14 @@ static void activate(GtkApplication *application, gpointer user_data) {
 			//Create a new listbox
 			app->listboxes[i] = GTK_LIST_BOX(gtk_list_box_new());
 			gtk_widget_add_css_class(GTK_WIDGET(app->listboxes[i]), "listbox");
+
+			//Click controller for listbox
+			GtkGesture *click = gtk_gesture_click_new();
+			gtk_gesture_single_set_button(GTK_GESTURE_SINGLE(click), GDK_BUTTON_PRIMARY);
+
+			//Connecting the click controller to the listbox
+			g_signal_connect(click, "released", G_CALLBACK(on_click), app->listboxes[i]);
+			gtk_widget_add_controller(GTK_WIDGET(app->listboxes[i]), GTK_EVENT_CONTROLLER(click));
 
 			//Append the new listbox to the window's box
 			gtk_box_append(app->box, GTK_WIDGET(app->listboxes[i]));
@@ -875,10 +972,10 @@ int main(int argc, char *argv[]) {
 	app.config.width = 100;
 	app.config.height = 1;
 	app.config.has_position = false;
-	app.config.label_align = strdup("left");
-	app.config.label_spacing = 10;
+	app.config.label_align = strdup("center");
+	app.config.label_spacing = 0;
 	app.config.listbox_spacing = 0;
-	app.config.max_rows=4;
+	app.config.max_rows=1;
 	app.config.title = strdup("pickle");	
 	app.config.set_as_layer = true;
 	app.config.namespace = strdup("pickle");
